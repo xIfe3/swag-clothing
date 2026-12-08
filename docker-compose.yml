@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: swag-district
+      POSTGRES_PASSWORD: swag-district
+      POSTGRES_DB: swag-district
+    ports: ["5435:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes:
+  pgdata:
