@@ -9,7 +9,7 @@ interface PaystackApiResponse {
 
 export interface PaystackTransaction {
   reference: string;
-  authorizationUrl: string;
+  accessCode: string;
 }
 
 export interface PaystackRefund {
@@ -82,14 +82,14 @@ export async function initializePaystackTransaction(input: {
   });
   if (
     !isRecord(data) ||
-    typeof data.authorization_url !== "string" ||
+    typeof data.access_code !== "string" ||
     typeof data.reference !== "string" ||
     data.reference !== input.reference
   ) {
     throw new Error("Paystack returned an invalid transaction response.");
   }
   return {
-    authorizationUrl: data.authorization_url,
+    accessCode: data.access_code,
     reference: data.reference,
   };
 }
@@ -161,7 +161,8 @@ export async function initiatePaystackRefund(input: {
 
 export function getPaystackWebhookSecret() {
   const secret =
-    process.env.PAYSTACK_WEBHOOK_SECRET ?? process.env.PAYSTACK_SECRET_KEY;
+    process.env.PAYSTACK_WEBHOOK_SECRET?.trim() ||
+    process.env.PAYSTACK_SECRET_KEY?.trim();
   if (!secret) {
     throw new Error("PAYSTACK_SECRET_KEY is not configured for webhooks.");
   }

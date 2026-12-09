@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import Script from "next/script";
 import { useEffect, useState, type FormEvent } from "react";
 import { useStore } from "@/components/providers/store-provider";
 import { nigeriaStates } from "@/shared/config/delivery";
@@ -14,6 +15,25 @@ import type { CustomerAddress } from "@/shared/types/customer-address";
 import { useClientHydrated } from "@/shared/lib/use-client-hydrated";
 
 type CheckoutStep = "contact" | "delivery" | "payment";
+
+type PaystackCallbacks = {
+  onSuccess: (transaction: { reference: string }) => void;
+  onCancel: () => void;
+  onError: (error: { message: string }) => void;
+};
+
+type PaystackPopInstance = {
+  resumeTransaction: (
+    accessCode: string,
+    callbacks: PaystackCallbacks,
+  ) => unknown;
+};
+
+declare global {
+  interface Window {
+    PaystackPop?: new () => PaystackPopInstance;
+  }
+}
 
 function isPublicStoreSettings(value: unknown): value is PublicStoreSettings {
   if (
@@ -79,6 +99,12 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
       : "",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPaystackReady, setIsPaystackReady] = useState(false);
+  const [paystackLoadError, setPaystackLoadError] = useState("");
+  const [paymentSession, setPaymentSession] = useState<{
+    accessCode: string;
+    reference: string;
+  } | null>(null);
   const [policiesAccepted, setPoliciesAccepted] = useState(false);
   const [storeSettings, setStoreSettings] = useState<PublicStoreSettings | null>(null);
   const [settingsError, setSettingsError] = useState("");
@@ -203,6 +229,19 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
   );
   const orderTotal = toKobo(cartSubtotal + deliveryFee);
   const stepIndex = steps.indexOf(step);
+  const paymentButtonLabel = isSubmitting
+    ? "Opening Paystack..."
+    : paystackLoadError
+      ? "Paystack unavailable"
+      : !isPaystackReady
+        ? "Loading secure checkout..."
+        : !storeSettings?.checkoutEnabled
+          ? "Checkout unavailable"
+          : !policiesAccepted
+            ? "Accept store policies"
+            : paymentSession
+              ? "Try payment again"
+              : "Pay with Paystack";
 
   async function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -264,21 +303,62 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
     setIsSubmitting(true);
 
     try {
-      const payment = await orderService.initializePayment({
-        contact,
-        address,
-        lines: cartItems,
-        policiesAccepted,
+      if (!isPaystackReady || !window.PaystackPop) {
+        throw new OrderServiceError(
+          "Paystack checkout is still loading. Please wait a moment and try again.",
+        );
+      }
+
+      const session =
+        paymentSession ??
+        (await orderService.initializePayment({
+          contact,
+          address,
+          lines: cartItems,
+          policiesAccepted,
+        }));
+      if (!paymentSession) {
+        setPaymentSession(session);
+      }
+
+      const paystack = new window.PaystackPop();
+      paystack.resumeTransaction(session.accessCode, {
+        onSuccess: (transaction) => {
+          if (transaction.reference !== session.reference) {
+            setIsSubmitting(false);
+            setError(
+              "The payment reference did not match this order. Contact support before trying again.",
+            );
+            return;
+          }
+          const callbackUrl = new URL(
+            `/api/payments/callback?reference=${encodeURIComponent(transaction.reference)}`,
+            window.location.origin,
+          );
+          window.location.assign(callbackUrl.toString());
+        },
+        onCancel: () => {
+          setIsSubmitting(false);
+          setError(
+            "Payment was canceled. Your order is not confirmed; you can reopen Paystack to try the same payment again.",
+          );
+        },
+        onError: (issue) => {
+          setIsSubmitting(false);
+          setError(
+            issue.message
+              ? `Paystack checkout could not be opened: ${issue.message}`
+              : "Paystack checkout could not be opened. Please try again.",
+          );
+        },
       });
-      window.location.assign(payment.authorizationUrl);
     } catch (issue) {
+      setIsSubmitting(false);
       setError(
         issue instanceof OrderServiceError
           ? issue.message
           : "Your order could not be placed. Please try again.",
       );
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -305,6 +385,22 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-16">
       <section>
+        {step === "payment" && (
+          <Script
+            src="https://js.paystack.co/v2/inline.js"
+            strategy="afterInteractive"
+            onReady={() => {
+              setIsPaystackReady(true);
+              setPaystackLoadError("");
+            }}
+            onError={() => {
+              setIsPaystackReady(false);
+              setPaystackLoadError(
+                "Paystack checkout could not be loaded. Check your connection, then reload this page.",
+              );
+            }}
+          />
+        )}
         <ol
           aria-label="Checkout progress"
           className="mb-8 grid grid-cols-3 border-b border-ink/20"
@@ -547,8 +643,8 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
                 Payment
               </h2>
               <p className="mt-2 text-sm text-ink/70">
-                Continue to Paystack to pay securely. Your card details are
-                handled by Paystack.
+                Pay securely in the Paystack checkout popup. Your card details
+                are handled by Paystack.
               </p>
             </div>
             <div className="border border-ink/25 p-4">
@@ -588,7 +684,10 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
             <div className="flex flex-col-reverse gap-3 sm:flex-row">
               <button
                 type="button"
-                onClick={() => setStep("delivery")}
+                onClick={() => {
+                  setPaymentSession(null);
+                  setStep("delivery");
+                }}
                 className="min-h-12 px-4 text-sm underline underline-offset-4"
               >
                 Back to delivery
@@ -597,20 +696,20 @@ export function CheckoutFlow({ paymentFailed = false }: { paymentFailed?: boolea
                 type="submit"
                 disabled={
                   isSubmitting ||
+                  !isPaystackReady ||
                   !storeSettings?.checkoutEnabled ||
                   !policiesAccepted
                 }
                 className="min-h-12 bg-ink px-5 text-sm font-semibold text-paper hover:bg-accent hover:text-ink disabled:cursor-wait disabled:opacity-60 sm:min-w-56"
               >
-                {isSubmitting
-                  ? "Connecting to Paystack..."
-                  : !storeSettings?.checkoutEnabled
-                    ? "Checkout unavailable"
-                    : !policiesAccepted
-                      ? "Accept store policies"
-                      : "Continue to Paystack"}
+                {paymentButtonLabel}
               </button>
             </div>
+            {paystackLoadError && (
+              <p role="alert" className="text-sm text-accent">
+                {paystackLoadError}
+              </p>
+            )}
           </form>
         )}
       </section>

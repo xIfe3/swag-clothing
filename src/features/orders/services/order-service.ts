@@ -9,7 +9,8 @@ export interface PaymentInitializationInput {
 
 export interface OrderService {
   initializePayment(input: PaymentInitializationInput): Promise<{
-    authorizationUrl: string;
+    accessCode: string;
+    reference: string;
     orderNumber: string;
   }>;
   findByOrderNumberAndEmail(
@@ -66,15 +67,18 @@ export const orderService: OrderService = {
     if (
       typeof result !== "object" ||
       result === null ||
-      !("authorizationUrl" in result) ||
-      typeof result.authorizationUrl !== "string" ||
+      !("accessCode" in result) ||
+      typeof result.accessCode !== "string" ||
+      !("reference" in result) ||
+      typeof result.reference !== "string" ||
       !("orderNumber" in result) ||
       typeof result.orderNumber !== "string"
     ) {
       throw new OrderServiceError("Payment service returned an invalid response.");
     }
     return {
-      authorizationUrl: result.authorizationUrl,
+      accessCode: result.accessCode,
+      reference: result.reference,
       orderNumber: result.orderNumber,
     };
   },

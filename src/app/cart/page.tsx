@@ -40,9 +40,7 @@ function CartItem({ line }: { line: CartLine }) {
         <p className="mt-1 font-mono text-xs text-ink/65">
           {line.sku} / SIZE {line.size}
         </p>
-        <p className="mt-3 font-mono text-sm">
-          {formatNaira(line.priceKobo)}
-        </p>
+        <p className="mt-3 font-mono text-sm">{formatNaira(line.priceKobo)}</p>
         <p className="mt-3 font-mono text-sm sm:hidden">
           {formatNaira(toKobo(line.priceKobo * line.quantity))}
         </p>
@@ -133,7 +131,7 @@ export default function CartPage() {
               </p>
               <Link
                 href="/checkout"
-                className="mt-6 flex min-h-12 items-center justify-center bg-ink px-5 text-sm font-semibold text-paper hover:bg-accent hover:text-ink"
+                className="mt-6 flex min-h-12 items-center justify-center bg-ink px-5 text-sm font-semibold text-paper hover:bg-accent hover:text-surface"
               >
                 Continue to checkout
               </Link>

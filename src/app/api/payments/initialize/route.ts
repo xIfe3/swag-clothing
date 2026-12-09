@@ -162,7 +162,8 @@ export async function POST(request: NextRequest) {
         callbackUrl: `${process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/api/payments/callback`,
       });
       return NextResponse.json({
-        authorizationUrl: transaction.authorizationUrl,
+        accessCode: transaction.accessCode,
+        reference: transaction.reference,
         orderNumber: order.orderNumber,
       });
     } catch (issue) {

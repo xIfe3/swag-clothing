@@ -88,9 +88,9 @@ listed above.
 
 ## Services
 
-- **Payments:** Paystack transaction initialization, server-side transaction
-  verification, signed webhooks, paid-order confirmation, and full refunds
-  requested from the admin. The server
+- **Payments:** Paystack InlineJS popup checkout, server-side transaction
+  initialization and verification, signed webhooks, paid-order confirmation,
+  and full refunds requested from the admin. The server
   recalculates product prices and delivery, reserves inventory transactionally,
   and does not trust browser-submitted prices.
 - **Catalog and inventory:** `CATALOG_SOURCE=mock` is for preview only.
@@ -131,8 +131,13 @@ order. Configure a scheduler to call
 `POST /api/cron/reconcile-payments` with
 `Authorization: Bearer <CRON_SECRET>` every 15 minutes.
 
-Do not enable live payments until successful, failed, abandoned, and duplicate
-payment events, refund webhooks, and inventory behavior have been tested.
+The checkout opens the Paystack InlineJS popup using the access code returned
+by the server. On success, the browser returns the transaction reference to the
+server callback, which verifies the amount, currency, reference, and order
+before marking it paid. Keep the signed webhook enabled as a second confirmation
+path. Test successful, failed, abandoned, and duplicate payment events, refund
+webhooks, popup cancellation/retry, and inventory behavior before enabling live
+payments.
 Refunds are full-order only in the dashboard.
 
 ## Scripted catalog import
