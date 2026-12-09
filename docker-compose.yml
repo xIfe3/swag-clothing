@@ -55,6 +55,8 @@ services:
       R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
       IMAGE_UPLOAD_SECRET: ${IMAGE_UPLOAD_SECRET:-}
       CATALOG_ADMIN_SECRET: ${CATALOG_ADMIN_SECRET:-}
+    expose:
+      - "3000"
     depends_on:
       db:
         condition: service_healthy
@@ -71,24 +73,5 @@ services:
       retries: 3
       start_period: 60s
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      app:
-        condition: service_healthy
-
 volumes:
   postgres_data:
-  caddy_data:
-  caddy_config:
