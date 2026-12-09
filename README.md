@@ -22,7 +22,7 @@ a named volume, and the database schema is applied automatically when that
 volume is first created.
 
 In Dokploy, create a Compose application from this repository and configure the
-environment variables from `compose.env.example` in the application's
+environment variables from `env.production.example` in the application's
 environment settings. Replace every placeholder before deploying. Generate
 each secret separately with `openssl rand -hex 32`; use a generated
 hexadecimal value for `POSTGRES_PASSWORD` so the generated database URL does
@@ -40,7 +40,7 @@ HTTPS domain; do not accept real payments from an IP-only HTTP preview.
 For a manual/local Compose run, copy the example and use:
 
 ```sh
-cp compose.env.example compose.env
+cp env.production.example compose.env
 nano compose.env
 chmod 600 compose.env
 docker compose --env-file compose.env config

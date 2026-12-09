@@ -6,6 +6,5 @@ coverage
 *.log
 .env*
 compose.env
-compose.env.example
 docker-compose*.yml
 database
