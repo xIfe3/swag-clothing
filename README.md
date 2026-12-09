@@ -13,6 +13,48 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
+## Docker deployment (Contabo)
+
+The Compose stack runs the Next.js app, PostgreSQL, and Caddy. PostgreSQL is
+private to the Compose network, its data is stored in a named volume, and the
+database schema is applied automatically when that volume is first created.
+Caddy serves the app on port 80 for an initial IP-based preview and can obtain
+HTTPS certificates automatically after a domain is pointed at the server.
+
+On the Contabo server, install Docker Engine with the Compose plugin, copy the
+project to the server, and run:
+
+```sh
+cp compose.env.example compose.env
+nano compose.env
+chmod 600 compose.env
+docker compose --env-file compose.env config
+docker compose --env-file compose.env up -d --build
+docker compose --env-file compose.env ps
+docker compose --env-file compose.env logs -f --tail=100
+```
+
+Replace every placeholder in `compose.env`. Generate each secret separately with
+`openssl rand -hex 32`; use a generated hexadecimal value for
+`POSTGRES_PASSWORD` so the generated database URL does not need password
+escaping. Keep `SITE_ADDRESS=:80` and set `NEXT_PUBLIC_SITE_URL` to
+`http://<server-ip>` for an IP-only preview. Allow inbound ports 80 and 443 in
+the server firewall; do not publish PostgreSQL or the app port.
+
+For HTTPS, point the domain's DNS A record at the server, set
+`SITE_ADDRESS` to the domain and `NEXT_PUBLIC_SITE_URL` to
+`https://<domain>`, then rebuild and start the Compose stack with the command
+above. Caddy will request and renew TLS certificates. Paystack
+webhooks and live checkout require a stable public HTTPS domain; do not accept
+real payments from the IP-only HTTP preview.
+
+The schema mount only runs when PostgreSQL initializes an empty data volume. For
+an existing database, back it up and apply `database/schema.sql` manually. Do
+not run `docker compose down -v` on a deployed store; that removes the
+PostgreSQL and Caddy data volumes. Configure Resend, Paystack, and R2 values in
+`compose.env` as needed, then create the initial admin, add the approved
+catalog, and approve delivery fees and policies before enabling checkout.
+
 Set `NEXT_PUBLIC_SITE_URL` to the URL and port used by the app. Never put
 provider secrets in `NEXT_PUBLIC_*` variables, client code, or source control.
 For production email logos, set it to the public HTTPS storefront URL so
